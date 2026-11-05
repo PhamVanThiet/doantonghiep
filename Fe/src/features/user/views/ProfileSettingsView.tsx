@@ -112,15 +112,7 @@ export function ProfileSettingsView({ user, onBack, onSuccessLogoutAll, onOpenGu
           <div className="h-5 w-px bg-white/20 mx-1 hidden sm:block" />
           <h1 className="text-base sm:text-lg font-semibold tracking-wide">Hồ sơ cá nhân & Cài đặt tài khoản</h1>
         </div>
-        <Button
-          type="button"
-          variant="secondary"
-          size="sm"
-          onClick={onBack}
-          leadingIcon={<ArrowLeft size={15} />}
-        >
-          Trở về trang trước
-        </Button>
+
       </header>
 
       <main className="mx-auto max-w-2xl p-6 md:p-10">
@@ -191,15 +183,7 @@ export function ProfileSettingsView({ user, onBack, onSuccessLogoutAll, onOpenGu
               </div>
             </div>
 
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={onBack}
-              leadingIcon={<ArrowLeft size={15} />}
-            >
-              Quay lại trang trước
-            </Button>
+
           </div>
 
           <div className="space-y-8">
@@ -247,7 +231,7 @@ export function ProfileSettingsView({ user, onBack, onSuccessLogoutAll, onOpenGu
                   onClick={onBack}
                   leadingIcon={<ArrowLeft size={15} />}
                 >
-                  Quay lại (Không thay đổi)
+                  Quay lại
                 </Button>
                 <Button
                   type="submit"
@@ -294,17 +278,7 @@ export function ProfileSettingsView({ user, onBack, onSuccessLogoutAll, onOpenGu
               </Button>
             </div>
 
-            <div className="pt-6 border-t border-line flex justify-center">
-              <Button
-                type="button"
-                variant="ghost"
-                className="w-full text-muted hover:text-ink font-semibold"
-                leadingIcon={<ArrowLeft size={16} />}
-                onClick={onBack}
-              >
-                Quay lại trang làm việc trước đó
-              </Button>
-            </div>
+
           </div>
         </div>
       </main>
