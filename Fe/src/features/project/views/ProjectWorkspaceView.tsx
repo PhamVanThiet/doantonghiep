@@ -470,6 +470,17 @@ export function ProjectWorkspaceView({
   const [aiModalOpen, setAiModalOpen] = useState(false)
   const [aiInitialTab, setAiInitialTab] = useState<'chat' | 'meeting' | 'minutes' | 'action-items' | 'meetings' | undefined>(undefined)
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
+  const [userAvatar, setUserAvatar] = useState<string | null>(() => localStorage.getItem(`avatar_${user.id}`))
+
+  useEffect(() => {
+    const handleAvatarUpdated = (e: any) => {
+      if (e.detail?.userId === user.id) {
+        setUserAvatar(e.detail.avatarUrl)
+      }
+    }
+    window.addEventListener('avatar:updated', handleAvatarUpdated)
+    return () => window.removeEventListener('avatar:updated', handleAvatarUpdated)
+  }, [user.id])
   const [selectedActivityId, setSelectedActivityId] = useState<string | null>(null)
   const [isActivityFilterVisible, setIsActivityFilterVisible] = useState(false)
   
@@ -671,8 +682,12 @@ export function ProjectWorkspaceView({
           onSelectNotification={onSelectNotification}
         />
         <button type="button" className="flex items-center gap-2 rounded-full p-1 hover:bg-white/10 transition" onClick={onOpenSettings}>
-          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-brand font-bold text-white uppercase text-sm">
-            {user.username.charAt(0)}
+          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-brand font-bold text-white uppercase text-sm overflow-hidden">
+            {userAvatar ? (
+              <img src={userAvatar} alt={user.username} className="size-full object-cover" />
+            ) : (
+              user.username.charAt(0)
+            )}
           </div>
           <span className="hidden text-sm font-medium md:block pl-1 pr-2">{user.username}</span>
         </button>

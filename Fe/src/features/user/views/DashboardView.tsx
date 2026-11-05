@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { motion } from 'framer-motion'
 import {
   Activity,
@@ -225,6 +225,17 @@ export function DashboardView({
   onOpenSettings,
 }: Props) {
   const [guideModalOpen, setGuideModalOpen] = useState(false)
+  const [adminAvatar, setAdminAvatar] = useState<string | null>(() => localStorage.getItem(`avatar_${me.id}`))
+
+  useEffect(() => {
+    const handleAvatarUpdated = (e: any) => {
+      if (e.detail?.userId === me.id) {
+        setAdminAvatar(e.detail.avatarUrl)
+      }
+    }
+    window.addEventListener('avatar:updated', handleAvatarUpdated)
+    return () => window.removeEventListener('avatar:updated', handleAvatarUpdated)
+  }, [me.id])
   const sectionMeta: Record<AdminSection, { breadcrumb: string; title: string }> = {
     overview: { breadcrumb: 'Tổng quan', title: 'Admin Dashboard Tổng quan' },
     projects: { breadcrumb: 'Dự án', title: 'Quản lý dự án' },
@@ -340,8 +351,12 @@ export function DashboardView({
 
         <div className="flex items-center gap-3">
           <button type="button" className="flex items-center gap-2 rounded-full p-1 hover:bg-white/10 transition cursor-pointer" onClick={onOpenSettings}>
-            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-brand font-extrabold text-white uppercase text-xs">
-              {me.username.charAt(0)}
+            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-brand font-extrabold text-white uppercase text-xs overflow-hidden">
+              {adminAvatar ? (
+                <img src={adminAvatar} alt={me.username} className="size-full object-cover" />
+              ) : (
+                me.username.charAt(0)
+              )}
             </div>
             <div className="hidden text-left sm:block pr-1">
               <p className="text-xs font-bold text-white leading-tight">{me.username}</p>

@@ -1,6 +1,6 @@
-import { useState } from 'react'
-import { AlertCircle, ArrowLeft, KeyRound, LogOut, BookOpen } from 'lucide-react'
-import { Button, Input, ConfirmDialog } from '../../../components/ui'
+import { useState, useRef } from 'react'
+import { AlertCircle, ArrowLeft, KeyRound, LogOut, BookOpen, Camera, Upload, Trash2 } from 'lucide-react'
+import { Button, Input, ConfirmDialog, toast } from '../../../components/ui'
 import { changePassword, logoutAll } from '../../auth/services/auth.service'
 import type { User } from '../models/user.model'
 import { UserGuideModal } from './UserGuideModal'
@@ -21,6 +21,42 @@ export function ProfileSettingsView({ user, onBack, onSuccessLogoutAll, onOpenGu
   const [success, setSuccess] = useState('')
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false)
   const [showGuide, setShowGuide] = useState(false)
+  const fileInputRef = useRef<HTMLInputElement>(null)
+  const avatarStorageKey = `avatar_${user.id}`
+  const [avatar, setAvatar] = useState<string | null>(() => localStorage.getItem(avatarStorageKey))
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+
+    if (!file.type.startsWith('image/')) {
+      toast.error('Vui lòng chọn tệp hình ảnh hợp lệ (PNG, JPG, WebP)')
+      return
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error('Kích thước ảnh tối đa là 5MB')
+      return
+    }
+
+    const reader = new FileReader()
+    reader.onload = () => {
+      const dataUrl = reader.result as string
+      setAvatar(dataUrl)
+      localStorage.setItem(avatarStorageKey, dataUrl)
+      window.dispatchEvent(new CustomEvent('avatar:updated', { detail: { userId: user.id, avatarUrl: dataUrl } }))
+      toast.success('Đã tải và cập nhật ảnh đại diện thành công!')
+    }
+    reader.readAsDataURL(file)
+  }
+
+  const handleRemoveAvatar = () => {
+    setAvatar(null)
+    localStorage.removeItem(avatarStorageKey)
+    if (fileInputRef.current) fileInputRef.current.value = ''
+    window.dispatchEvent(new CustomEvent('avatar:updated', { detail: { userId: user.id, avatarUrl: null } }))
+    toast.info('Đã xóa ảnh đại diện')
+  }
 
   const handleChangePassword = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -59,32 +95,111 @@ export function ProfileSettingsView({ user, onBack, onSuccessLogoutAll, onOpenGu
 
   return (
     <div className="min-h-screen bg-canvas">
-      <header className="flex h-14 items-center gap-4 bg-brand-black px-5 text-white shadow-sm md:px-6">
+      <header className="flex h-14 items-center justify-between bg-brand-black px-5 text-white shadow-sm md:px-6">
+        <div className="flex items-center gap-3">
+          <Button
+            as="button"
+            variant="ghost"
+            aria-label="Quay lại"
+            title="Quay lại"
+            onClick={onBack}
+            className="!text-white hover:!bg-white/20 font-medium"
+            size="sm"
+            leadingIcon={<ArrowLeft size={18} />}
+          >
+            Quay lại
+          </Button>
+          <div className="h-5 w-px bg-white/20 mx-1 hidden sm:block" />
+          <h1 className="text-base sm:text-lg font-semibold tracking-wide">Hồ sơ cá nhân & Cài đặt tài khoản</h1>
+        </div>
         <Button
-          as="button"
-          variant="ghost"
-          iconOnly
-          aria-label="Quay lại"
-          title="Quay lại"
-          onClick={onBack}
-          className="!text-white hover:!bg-white/20"
+          type="button"
+          variant="secondary"
           size="sm"
+          onClick={onBack}
+          leadingIcon={<ArrowLeft size={15} />}
         >
-          <ArrowLeft size={18} />
+          Trở về trang trước
         </Button>
-        <h1 className="text-lg font-semibold tracking-wide">Đặt cài đặt cá nhân</h1>
       </header>
 
       <main className="mx-auto max-w-2xl p-6 md:p-10">
         <div className="rounded-2xl border border-line bg-white p-6 shadow-sm sm:p-8">
-          <div className="mb-8 flex items-center gap-4">
-            <div className="flex h-16 w-16 items-center justify-center rounded-full bg-brand text-2xl font-bold text-white uppercase">
-              {user.username.charAt(0)}
+          <div className="mb-8 flex flex-wrap items-center justify-between gap-6 border-b border-line pb-6">
+            <div className="flex flex-wrap items-center gap-5">
+              {/* Avatar with Camera badge */}
+              <div className="relative group">
+                <div
+                  onClick={() => fileInputRef.current?.click()}
+                  className="flex h-20 w-20 items-center justify-center rounded-full bg-brand text-3xl font-extrabold text-white uppercase shadow-md overflow-hidden cursor-pointer border-2 border-line/60 hover:opacity-90 transition"
+                  title="Bấm để tải ảnh đại diện mới"
+                >
+                  {avatar ? (
+                    <img src={avatar} alt={user.username} className="size-full object-cover" />
+                  ) : (
+                    user.username.charAt(0)
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="absolute bottom-0 right-0 grid size-7 place-items-center rounded-full bg-brand text-white border-2 border-white shadow-sm hover:scale-110 transition cursor-pointer"
+                  title="Thay đổi ảnh đại diện"
+                >
+                  <Camera size={14} />
+                </button>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/png, image/jpeg, image/jpg, image/webp"
+                  className="hidden"
+                  onChange={handleFileChange}
+                />
+              </div>
+
+              <div>
+                <h2 className="text-xl font-bold text-ink">{user.username}</h2>
+                <p className="text-sm text-muted">{user.email}</p>
+                <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                  <span className="inline-block rounded-full bg-brand/10 px-2.5 py-0.5 text-[11px] font-bold text-brand">
+                    Vai trò: {user.role}
+                  </span>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    className="!py-1 !px-2.5 !text-xs font-semibold"
+                    leadingIcon={<Upload size={13} />}
+                    onClick={() => fileInputRef.current?.click()}
+                  >
+                    Tải ảnh lên
+                  </Button>
+                  {avatar && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      tone="danger"
+                      size="sm"
+                      className="!py-1 !px-2 !text-xs font-semibold"
+                      leadingIcon={<Trash2 size={13} />}
+                      onClick={handleRemoveAvatar}
+                    >
+                      Xóa ảnh
+                    </Button>
+                  )}
+                </div>
+              </div>
             </div>
-            <div>
-              <h2 className="text-xl font-bold">{user.username}</h2>
-              <p className="text-sm text-muted">{user.email}</p>
-            </div>
+
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={onBack}
+              leadingIcon={<ArrowLeft size={15} />}
+            >
+              Quay lại trang trước
+            </Button>
           </div>
 
           <div className="space-y-8">
@@ -125,8 +240,21 @@ export function ProfileSettingsView({ user, onBack, onSuccessLogoutAll, onOpenGu
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 required
               />
-              <div className="flex justify-end pt-2">
-                <Button type="submit" variant="primary" loading={loading} disabled={loading || !currentPassword || !newPassword || !confirmPassword}>
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={onBack}
+                  leadingIcon={<ArrowLeft size={15} />}
+                >
+                  Quay lại (Không thay đổi)
+                </Button>
+                <Button
+                  type="submit"
+                  variant="primary"
+                  loading={loading}
+                  disabled={loading || !currentPassword || !newPassword || !confirmPassword}
+                >
                   Cập nhật mật khẩu
                 </Button>
               </div>
@@ -163,6 +291,18 @@ export function ProfileSettingsView({ user, onBack, onSuccessLogoutAll, onOpenGu
                 onClick={() => setShowLogoutConfirm(true)}
               >
                 Đăng xuất khỏi tất cả thiết bị
+              </Button>
+            </div>
+
+            <div className="pt-6 border-t border-line flex justify-center">
+              <Button
+                type="button"
+                variant="ghost"
+                className="w-full text-muted hover:text-ink font-semibold"
+                leadingIcon={<ArrowLeft size={16} />}
+                onClick={onBack}
+              >
+                Quay lại trang làm việc trước đó
               </Button>
             </div>
           </div>
