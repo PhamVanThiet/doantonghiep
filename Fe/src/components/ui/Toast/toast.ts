@@ -4,6 +4,7 @@ export interface ToastItem {
   message: string
   type: 'success' | 'error' | 'warning' | 'info'
   duration?: number
+  onClick?: () => void
 }
 
 export type ToastOptions = Omit<ToastItem, 'id'>
@@ -19,7 +20,8 @@ export const toast = {
       message: typeof opts === 'string' ? opts : opts.message,
       title: typeof opts === 'string' ? undefined : opts.title,
       type: typeof opts === 'string' ? type : opts.type || 'info',
-      duration: typeof opts === 'string' ? 4000 : opts.duration || 4000
+      duration: typeof opts === 'string' ? 4000 : opts.duration || 4000,
+      onClick: typeof opts === 'string' ? undefined : opts.onClick
     }
     listeners.forEach(fn => fn(item))
   },

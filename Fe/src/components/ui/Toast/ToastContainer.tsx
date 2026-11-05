@@ -46,7 +46,13 @@ export function ToastContainer() {
         return (
           <div
             key={item.id}
-            className={`pointer-events-auto rounded-2xl border p-3.5 sm:p-4 shadow-xl backdrop-blur-md flex items-start gap-3 transition-all animate-enter ${borderClass}`}
+            onClick={() => {
+              if (item.onClick) {
+                item.onClick()
+                removeToast(item.id)
+              }
+            }}
+            className={`pointer-events-auto rounded-2xl border p-3.5 sm:p-4 shadow-xl backdrop-blur-md flex items-start gap-3 transition-all animate-enter ${borderClass} ${item.onClick ? 'cursor-pointer hover:shadow-2xl hover:scale-[1.01] active:scale-[0.99]' : ''}`}
           >
             {icon}
             <div className="flex-1 pr-1 overflow-hidden">
@@ -55,7 +61,10 @@ export function ToastContainer() {
             </div>
             <button
               type="button"
-              onClick={() => removeToast(item.id)}
+              onClick={(e) => {
+                e.stopPropagation()
+                removeToast(item.id)
+              }}
               className="p-1 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-black/5 transition shrink-0"
               title="Đóng"
             >

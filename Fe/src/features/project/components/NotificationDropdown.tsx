@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Bell, CheckCheck, Inbox, Trash2 } from 'lucide-react'
 import { Badge, Button, EmptyState } from '../../../components/ui'
 import { formatDate } from '../../../utils/format'
-import type { NotificationPage } from '../models/notification.model'
+import type { NotificationItem, NotificationPage } from '../models/notification.model'
 
 interface Props {
   notifications: NotificationPage
@@ -10,13 +10,14 @@ interface Props {
   onRead: (id: string) => void
   onDelete: (id: string) => void
   onReadAll: () => void
+  onSelectNotification?: (item: NotificationItem) => void
 }
 
 function normalizeDateText(value: string) {
   return value.replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, '$3/$2/$1')
 }
 
-export function NotificationDropdown({ notifications, unreadCount, onRead, onDelete, onReadAll }: Props) {
+export function NotificationDropdown({ notifications, unreadCount, onRead, onDelete, onReadAll, onSelectNotification }: Props) {
   const [open, setOpen] = useState(false)
   const containerRef = useRef<HTMLDivElement>(null)
 
@@ -90,8 +91,12 @@ export function NotificationDropdown({ notifications, unreadCount, onRead, onDel
             type="button"
             variant="ghost"
             tone="neutral"
-            className="!h-auto min-w-0 flex-1 !justify-start !whitespace-normal !rounded-xl !px-3 !py-2 text-left"
-            onClick={() => !item.read && onRead(item.id)}
+            className={`!h-auto min-w-0 flex-1 !justify-start !whitespace-normal !rounded-xl !px-3 !py-2 text-left transition-colors cursor-pointer ${item.read ? 'hover:bg-slate-100' : 'hover:bg-brand/10'}`}
+            onClick={() => {
+              if (!item.read) onRead(item.id)
+              setOpen(false)
+              onSelectNotification?.(item)
+            }}
           >
             <span className="min-w-0 flex-1">
               <span className="flex items-start gap-2">

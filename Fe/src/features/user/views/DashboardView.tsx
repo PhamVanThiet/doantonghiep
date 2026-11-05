@@ -14,7 +14,6 @@ import {
   ShieldCheck,
   UserX,
   UsersRound,
-  HardDrive,
   LayoutDashboard,
   FolderKanban,
 } from 'lucide-react'
@@ -312,14 +311,6 @@ export function DashboardView({
           onClick={() => onSectionChange('audit')}
         >
           Hoạt động
-        </Button>
-        <Button
-          variant="ghost"
-          className={`relative w-full !justify-start ${activeSection === 'files' ? '!bg-brand/10 !text-brand before:absolute before:bottom-1 before:left-0 before:top-1 before:w-0.5 before:bg-brand font-bold' : '!text-white/65 hover:!bg-white/5 hover:!text-white'}`}
-          leadingIcon={<HardDrive size={18} />}
-          onClick={() => onSectionChange('files')}
-        >
-          Quản lý File
         </Button>
         <Button variant="ghost" className="w-full !justify-start !text-white/65 hover:!bg-white/5 hover:!text-white" leadingIcon={<Settings size={18} />}>Cài đặt</Button>
       </nav>

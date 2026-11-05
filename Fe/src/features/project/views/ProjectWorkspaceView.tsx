@@ -45,7 +45,7 @@ import {
   type ProjectStatus,
 } from '../models/project.model'
 import { formatDate } from '../../../utils/format'
-import type { NotificationPage } from '../models/notification.model'
+import type { NotificationItem, NotificationPage } from '../models/notification.model'
 import type { BacklogItem, BacklogItemStatus, BacklogPriority, Sprint, SprintCapacityResponse, SprintHealthResponse, SprintRiskResponse, SprintProgress } from '../models/scrum.model'
 
 const EXPO_OUT_EASE = [0.16, 1, 0.3, 1] as const
@@ -217,6 +217,7 @@ interface Props {
   openBugId?: string | null
   onCloseBug?: () => void
   onSelectSearchResult: (result: SearchResultItem) => void
+  onSelectNotification?: (item: NotificationItem) => void
 }
 
 function statusClass(status: ProjectStatus) {
@@ -458,6 +459,7 @@ export function ProjectWorkspaceView({
   openBugId,
   onCloseBug,
   onSelectSearchResult,
+  onSelectNotification,
 }: Props) {
   const [globalSearchOpen, setGlobalSearchOpen] = useState(false)
   const [showProjectAdvancedFilters, setShowProjectAdvancedFilters] = useState(false)
@@ -666,6 +668,7 @@ export function ProjectWorkspaceView({
           onRead={onReadNotification}
           onDelete={onDeleteNotification}
           onReadAll={onReadAllNotifications}
+          onSelectNotification={onSelectNotification}
         />
         <button type="button" className="flex items-center gap-2 rounded-full p-1 hover:bg-white/10 transition" onClick={onOpenSettings}>
           <div className="flex h-8 w-8 items-center justify-center rounded-full bg-brand font-bold text-white uppercase text-sm">

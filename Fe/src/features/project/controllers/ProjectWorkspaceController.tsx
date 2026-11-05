@@ -312,7 +312,14 @@ export function ProjectWorkspaceController({ user, onLogout, onOpenSettings }: {
       onNotification: event => {
         const titleFormatted = event.title ? event.title.replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, '$3/$2/$1') : 'Thông báo mới'
         const contentFormatted = event.content ? event.content.replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, '$3/$2/$1') : 'Bạn có thông báo mới'
-        toast.info(contentFormatted, titleFormatted)
+        toast.show({
+          message: contentFormatted,
+          title: titleFormatted,
+          type: 'info',
+          onClick: () => {
+            void handleSelectNotification(newItem)
+          }
+        })
         
         if (typeof event.unreadCount === 'number') {
           setUnreadCount(event.unreadCount)
@@ -469,6 +476,81 @@ export function ProjectWorkspaceController({ user, onLogout, onOpenSettings }: {
     await loadNotifications()
   }
 
+  const handleSelectNotification = async (item: NotificationItem) => {
+    if (!item.read) {
+      void handleReadNotification(item.id)
+    }
+
+    let targetProjectId = item.projectId
+    if (!targetProjectId && item.targetUrl) {
+      const match = item.targetUrl.match(/\/projects\/([0-9a-fA-F-]+)/)
+      if (match) targetProjectId = match[1]
+    }
+
+    let currentProj = selectedProject
+    if (targetProjectId && (!selectedProject || selectedProject.id !== targetProjectId)) {
+      try {
+        const projData = await getProject(targetProjectId)
+        setSelectedProject(projData)
+        currentProj = projData
+        await loadScrumBoard(targetProjectId, { silent: true })
+      } catch (err) {
+        console.error(err)
+        setError('Không thể truy cập dự án của thông báo')
+        return
+      }
+    }
+
+    const projId = targetProjectId || currentProj?.id
+    if (!projId) return
+
+    let taskId = item.entityType === 'TASK' ? item.entityId : null
+    let bugId = item.entityType === 'BUG' ? item.entityId : null
+    let sprintId = item.entityType === 'SPRINT' ? item.entityId : null
+
+    if (!taskId && item.targetUrl?.includes('/tasks/')) {
+      const match = item.targetUrl.match(/\/tasks\/([0-9a-fA-F-]+)/)
+      if (match) taskId = match[1]
+    }
+    if (!bugId && item.targetUrl?.includes('/bugs/')) {
+      const match = item.targetUrl.match(/\/bugs\/([0-9a-fA-F-]+)/)
+      if (match) bugId = match[1]
+    }
+    if (!sprintId && item.targetUrl?.includes('/sprints/')) {
+      const match = item.targetUrl.match(/\/sprints\/([0-9a-fA-F-]+)/)
+      if (match) sprintId = match[1]
+    }
+
+    if (item.entityType === 'COMMENT' && item.targetUrl) {
+      if (item.targetUrl.includes('/tasks/')) {
+        const match = item.targetUrl.match(/\/tasks\/([0-9a-fA-F-]+)/)
+        if (match) taskId = match[1]
+      } else if (item.targetUrl.includes('/bugs/')) {
+        const match = item.targetUrl.match(/\/bugs\/([0-9a-fA-F-]+)/)
+        if (match) bugId = match[1]
+      }
+    }
+
+    if (taskId) {
+      setActiveTab('board')
+      void loadSelectedTask(taskId, projId)
+    } else if (bugId) {
+      setActiveTab('bugs')
+      setOpenBugId(bugId)
+    } else if (sprintId) {
+      setActiveTab('board')
+      setSelectedSprintId(sprintId)
+    } else if (item.targetUrl?.includes('/members') || item.entityType === 'PROJECT_MEMBER') {
+      setActiveTab('members')
+    } else if (item.targetUrl?.includes('/attachments') || item.entityType === 'ATTACHMENT') {
+      setActiveTab('attachments')
+    } else if (item.targetUrl?.includes('/meetings')) {
+      setActiveTab('meetings')
+    } else {
+      setActiveTab('board')
+    }
+  }
+
   const reloadBoard = async () => {
     if (selectedProject) await loadScrumBoard(selectedProject.id, { silent: true })
   }
@@ -490,18 +572,19 @@ export function ProjectWorkspaceController({ user, onLogout, onOpenSettings }: {
     })
   }, [selectedProject?.id, selectedSprintId, user.id, selectedTask?.id])
 
-  const loadSelectedTask = async (taskId: string) => {
-    if (!selectedProject) return
+  const loadSelectedTask = async (taskId: string, targetProjectId?: string) => {
+    const projId = targetProjectId || selectedProject?.id
+    if (!projId) return
     setTaskDetailLoading(true)
     setError('')
     try {
       const [task, comments, timeLogs, timeSummary, dependencies, risk] = await Promise.all([
-        getTask(selectedProject.id, taskId),
-        getTaskComments(selectedProject.id, taskId),
-        getTaskTimeLogs(selectedProject.id, taskId),
-        getTaskTimeSummary(selectedProject.id, taskId),
-        getTaskDependencies(selectedProject.id, taskId),
-        getTaskRisk(selectedProject.id, taskId).catch(() => null),
+        getTask(projId, taskId),
+        getTaskComments(projId, taskId),
+        getTaskTimeLogs(projId, taskId),
+        getTaskTimeSummary(projId, taskId),
+        getTaskDependencies(projId, taskId),
+        getTaskRisk(projId, taskId).catch(() => null),
       ])
       setSelectedTask(task)
       setTaskComments(comments)
@@ -509,6 +592,9 @@ export function ProjectWorkspaceController({ user, onLogout, onOpenSettings }: {
       setTaskTimeSummary(timeSummary)
       setTaskDependencies(dependencies || [])
       setTaskRisk(risk)
+      if (task.currentSprintId) {
+        setSelectedSprintId(task.currentSprintId)
+      }
     } catch (error) {
       setError(error instanceof Error ? error.message : 'Không tải được chi tiết Task')
     } finally {
@@ -1186,6 +1272,7 @@ export function ProjectWorkspaceController({ user, onLogout, onOpenSettings }: {
       onReadNotification={handleReadNotification}
       onDeleteNotification={handleDeleteNotification}
       onReadAllNotifications={handleReadAll}
+      onSelectNotification={handleSelectNotification}
       onOpenSettings={onOpenSettings}
       onCreateBacklog={handleCreateBacklog}
       onCreateSprint={handleCreateSprint}
