@@ -2,6 +2,9 @@ import { useCallback, useEffect, useState } from 'react'
 import { ConfirmDialog, Modal, Button } from '../../../components/ui'
 import { downloadExcelFile } from '../../../services/apiClient'
 import type { User } from '../../user/models/user.model'
+import type { LoginTaskReminder } from '../../auth/models/auth.model'
+import { loginTaskReminderStore } from '../../auth/services/auth.service'
+import { LoginTaskReminderModal } from '../../auth/components/LoginTaskReminderModal'
 import type {
   Project,
   ProjectActivityPage,
@@ -174,6 +177,20 @@ export function ProjectWorkspaceController({ user, onLogout, onOpenSettings }: {
   }, [])
 
   const [confirmRemoveMember, setConfirmRemoveMember] = useState<ProjectMember | null>(null)
+  const [loginTaskReminder, setLoginTaskReminder] = useState<LoginTaskReminder | null>(() =>
+    loginTaskReminderStore.get(),
+  )
+
+  const handleAcknowledgeLoginReminder = useCallback(() => {
+    loginTaskReminderStore.clear()
+    setLoginTaskReminder(null)
+  }, [])
+
+  const handleViewLoginReminderTasks = useCallback(() => {
+    loginTaskReminderStore.clear()
+    setLoginTaskReminder(null)
+    setSelectedProject(null)
+  }, [])
 
   const loadProjects = useCallback(async () => {
     setLoading(true)
@@ -479,6 +496,11 @@ export function ProjectWorkspaceController({ user, onLogout, onOpenSettings }: {
   const handleSelectNotification = async (item: NotificationItem) => {
     if (!item.read) {
       void handleReadNotification(item.id)
+    }
+
+    if (item.targetUrl === '/dashboard/me') {
+      setSelectedProject(null)
+      return
     }
 
     let targetProjectId = item.projectId
@@ -1434,5 +1456,11 @@ export function ProjectWorkspaceController({ user, onLogout, onOpenSettings }: {
         </div>
       </div>
     </Modal>
+
+    <LoginTaskReminderModal
+      reminder={loginTaskReminder}
+      onConfirm={handleAcknowledgeLoginReminder}
+      onViewTasks={handleViewLoginReminderTasks}
+    />
   </>
 }

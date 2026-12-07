@@ -289,6 +289,11 @@ public interface TaskRepository
             UUID assigneeUserId
     );
 
+    long countByAssigneeUserIdAndStatusNotIn(
+            UUID assigneeUserId,
+            List<TaskStatus> excludedStatuses
+    );
+
     @Query("""
             SELECT t.status,
                    COUNT(t)

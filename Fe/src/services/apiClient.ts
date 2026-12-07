@@ -1,6 +1,6 @@
 const API_URL = import.meta.env.VITE_API_URL ?? '/api'
-const ACCESS_TOKEN_COOKIE_DAYS = 30 / (24 * 60)
-const REFRESH_TOKEN_COOKIE_DAYS = 7
+const ACCESS_TOKEN_STORAGE_KEY = 'taskflow_access_token'
+const REFRESH_TOKEN_STORAGE_KEY = 'taskflow_refresh_token'
 const AUTH_SYNC_STORAGE_KEY = 'taskflow_auth_sync'
 
 export interface ApiError { code?: number; message: string }
@@ -26,31 +26,71 @@ export class ApiRequestError extends Error {
   }
 }
 
-function setCookie(name: string, value: string, days = 30) {
-  const date = new Date()
-  date.setTime(date.getTime() + days * 24 * 60 * 60 * 1000)
-  document.cookie = `${name}=${encodeURIComponent(value)};expires=${date.toUTCString()};path=/;SameSite=Lax`
-}
-
-function getCookie(name: string) {
-  const match = document.cookie.match(new RegExp(`(^| )${name}=([^;]+)`))
-  return match ? decodeURIComponent(match[2]) : null
-}
-
-function removeCookie(name: string) {
+function removeLegacyCookie(name: string) {
   document.cookie = `${name}=;expires=Thu, 01 Jan 1970 00:00:00 UTC;path=/;`
 }
 
+const memoryTokenFallback: { access: string | null; refresh: string | null } = {
+  access: null,
+  refresh: null,
+}
+
+function readSessionToken(key: string, fallbackKey: 'access' | 'refresh') {
+  try {
+    return sessionStorage.getItem(key)
+  } catch {
+    return memoryTokenFallback[fallbackKey]
+  }
+}
+
+function writeSessionToken(key: string, value: string, fallbackKey: 'access' | 'refresh') {
+  memoryTokenFallback[fallbackKey] = value
+  try {
+    sessionStorage.setItem(key, value)
+  } catch {
+    // Fallback to in-memory token store if sessionStorage is unavailable.
+  }
+}
+
+function clearSessionToken(key: string, fallbackKey: 'access' | 'refresh') {
+  memoryTokenFallback[fallbackKey] = null
+  try {
+    sessionStorage.removeItem(key)
+  } catch {
+    // Ignore storage errors.
+  }
+}
+
+function getTokenSubject(token: string | null): string | null {
+  if (!token) return null
+  try {
+    const parts = token.split('.')
+    if (parts.length < 2) return null
+    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/')
+    const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), '=')
+    const payload = JSON.parse(atob(padded)) as { sub?: unknown; userId?: unknown }
+    if (typeof payload.userId === 'string' && payload.userId) return payload.userId
+    if (typeof payload.sub === 'string' && payload.sub) return payload.sub
+    return null
+  } catch {
+    return null
+  }
+}
+
 const tokenStore = {
-  access: () => getCookie('taskflow_access_token'),
-  refresh: () => getCookie('taskflow_refresh_token'),
+  access: () => readSessionToken(ACCESS_TOKEN_STORAGE_KEY, 'access'),
+  refresh: () => readSessionToken(REFRESH_TOKEN_STORAGE_KEY, 'refresh'),
   save: (accessToken: string, refreshToken: string) => {
-    setCookie('taskflow_access_token', accessToken, ACCESS_TOKEN_COOKIE_DAYS)
-    setCookie('taskflow_refresh_token', refreshToken, REFRESH_TOKEN_COOKIE_DAYS)
+    writeSessionToken(ACCESS_TOKEN_STORAGE_KEY, accessToken, 'access')
+    writeSessionToken(REFRESH_TOKEN_STORAGE_KEY, refreshToken, 'refresh')
+    removeLegacyCookie(ACCESS_TOKEN_STORAGE_KEY)
+    removeLegacyCookie(REFRESH_TOKEN_STORAGE_KEY)
   },
   clear: () => {
-    removeCookie('taskflow_access_token')
-    removeCookie('taskflow_refresh_token')
+    clearSessionToken(ACCESS_TOKEN_STORAGE_KEY, 'access')
+    clearSessionToken(REFRESH_TOKEN_STORAGE_KEY, 'refresh')
+    removeLegacyCookie(ACCESS_TOKEN_STORAGE_KEY)
+    removeLegacyCookie(REFRESH_TOKEN_STORAGE_KEY)
   },
 }
 
@@ -168,18 +208,38 @@ async function ensureFreshAccessToken() {
   return refreshPromise
 }
 
-export function broadcastAuthExpired(reason: 'expired' | 'logout' | 'logout-all' = 'expired') {
+export function broadcastAuthExpired(
+  reason: 'expired' | 'logout' | 'logout-all' = 'expired',
+  subject: string | null = getTokenSubject(tokenStore.access()),
+) {
   window.dispatchEvent(new CustomEvent('auth:expired', { detail: { reason } }))
+  if (reason !== 'logout-all' || !subject) {
+    return
+  }
   try {
-    localStorage.setItem(AUTH_SYNC_STORAGE_KEY, JSON.stringify({ reason, at: Date.now() }))
+    localStorage.setItem(AUTH_SYNC_STORAGE_KEY, JSON.stringify({ reason, subject, at: Date.now() }))
     localStorage.removeItem(AUTH_SYNC_STORAGE_KEY)
   } catch {
     // Ignore storage issues; the current tab still receives auth:expired.
   }
 }
 
-export function isAuthSyncStorageKey(key: string | null) {
-  return key === AUTH_SYNC_STORAGE_KEY
+export function shouldSyncAuthLogout(event: StorageEvent) {
+  if (event.key !== AUTH_SYNC_STORAGE_KEY || !event.newValue) return false
+  try {
+    const payload = JSON.parse(event.newValue) as { reason?: unknown; subject?: unknown }
+    if (payload.reason !== 'logout-all' || typeof payload.subject !== 'string' || !payload.subject) {
+      return false
+    }
+    const currentSubject = getTokenSubject(tokenStore.access())
+    return Boolean(currentSubject && currentSubject === payload.subject)
+  } catch {
+    return false
+  }
+}
+
+export function getCurrentTokenSubject() {
+  return getTokenSubject(tokenStore.access())
 }
 
 export async function apiFetch(path: string, options: RequestInit = {}, retry = true): Promise<Response> {

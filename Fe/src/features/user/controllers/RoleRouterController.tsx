@@ -6,11 +6,14 @@ import { getMe } from '../services/user.service'
 import { DashboardController } from './DashboardController'
 import { ProfileSettingsView } from '../views/ProfileSettingsView'
 import { UserGuidePage } from '../views/UserGuidePage'
+import { loginTaskReminderStore } from '../../auth/services/auth.service'
+import { LoginTaskReminderModal } from '../../auth/components/LoginTaskReminderModal'
 
 export function RoleRouterController({ onLogout }: { onLogout: () => void }) {
   const [user, setUser] = useState<User | null>(null)
   const [error, setError] = useState('')
   const [currentView, setCurrentView] = useState<'main' | 'settings' | 'guide'>('main')
+  const [adminLoginReminder, setAdminLoginReminder] = useState(() => loginTaskReminderStore.get())
 
   useEffect(() => {
     getMe()
@@ -46,6 +49,15 @@ export function RoleRouterController({ onLogout }: { onLogout: () => void }) {
   }
 
   return user.role === 'ADMIN'
-    ? <DashboardController me={user} onLogout={onLogout} onOpenSettings={() => setCurrentView('settings')} />
+    ? <>
+        <DashboardController me={user} onLogout={onLogout} onOpenSettings={() => setCurrentView('settings')} />
+        <LoginTaskReminderModal
+          reminder={adminLoginReminder}
+          onConfirm={() => {
+            loginTaskReminderStore.clear()
+            setAdminLoginReminder(null)
+          }}
+        />
+      </>
     : <ProjectWorkspaceController user={user} onLogout={onLogout} onOpenSettings={() => setCurrentView('settings')} />
 }

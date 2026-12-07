@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { LoginController } from './features/auth/controllers/LoginController'
 import { RoleRouterController } from './features/user/controllers/RoleRouterController'
-import { logout } from './features/auth/services/auth.service'
-import { isAuthSyncStorageKey, tokenStore } from './services/apiClient'
+import { logout, loginTaskReminderStore } from './features/auth/services/auth.service'
+import { shouldSyncAuthLogout, tokenStore } from './services/apiClient'
 import { ToastContainer, toast, LoadingScreen } from './components/ui'
 
 
@@ -20,10 +20,14 @@ function App() {
   const [initialLoading, setInitialLoading] = useState(true)
 
   useEffect(() => {
-    const expireCurrentTab = () => setAuthenticated(false)
+    const expireCurrentTab = () => {
+      loginTaskReminderStore.clear()
+      setAuthenticated(false)
+    }
     const expireSyncedTab = (event: StorageEvent) => {
-      if (!isAuthSyncStorageKey(event.key)) return
+      if (!shouldSyncAuthLogout(event)) return
       tokenStore.clear()
+      loginTaskReminderStore.clear()
       setAuthenticated(false)
     }
 

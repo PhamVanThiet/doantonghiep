@@ -3,13 +3,18 @@ package com.project.taskmanagement.service.impl;
 import com.project.taskmanagement.dto.request.auth.ChangePasswordRequest;
 import com.project.taskmanagement.dto.request.auth.LoginRequest;
 import com.project.taskmanagement.dto.response.auth.AuthResponse;
+import com.project.taskmanagement.dto.response.auth.LoginTaskReminderResponse;
 import com.project.taskmanagement.entity.TokenSession;
 import com.project.taskmanagement.entity.User;
 import com.project.taskmanagement.enums.AuditAction;
+import com.project.taskmanagement.enums.NotificationType;
 import com.project.taskmanagement.enums.SystemAuditAction;
 import com.project.taskmanagement.enums.SystemAuditResourceType;
+import com.project.taskmanagement.enums.TaskStatus;
+import com.project.taskmanagement.enums.UserRole;
 import com.project.taskmanagement.exception.BusinessException;
 import com.project.taskmanagement.exception.ErrorCode;
+import com.project.taskmanagement.repository.TaskRepository;
 import com.project.taskmanagement.repository.TokenSessionRepository;
 import com.project.taskmanagement.repository.UserRepository;
 import com.project.taskmanagement.security.JwtTokenProvider;
@@ -18,8 +23,10 @@ import com.project.taskmanagement.security.TokenHashHelper;
 import com.project.taskmanagement.security.TokenBlacklistService;
 import com.project.taskmanagement.service.AuditLogService;
 import com.project.taskmanagement.service.AuthService;
+import com.project.taskmanagement.service.NotificationService;
 import com.project.taskmanagement.service.SystemAuditService;
 import com.project.taskmanagement.service.audit.AuditRequestHelper;
+import com.project.taskmanagement.service.model.NotificationCommand;
 import com.project.taskmanagement.service.model.SystemAuditCommand;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.AccessLevel;
@@ -34,6 +41,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import io.jsonwebtoken.ExpiredJwtException;
 import io.jsonwebtoken.JwtException;
 import org.springframework.transaction.annotation.Transactional;
+import java.util.List;
 import java.util.Locale;
 import java.time.Duration;
 import java.time.Instant;
@@ -50,15 +58,20 @@ public class AuthServiceImpl implements AuthService {
     AuthenticationManager authenticationManager;
     JwtTokenProvider jwtTokenProvider;
     UserRepository userRepository;
+    TaskRepository taskRepository;
     TokenSessionRepository tokenSessionRepository;
     TokenHashHelper tokenHashHelper;
     TokenBlacklistService tokenBlacklistService;
     LoginRateLimiter loginRateLimiter;
     AuditLogService auditLogService;
+    NotificationService notificationService;
     PasswordEncoder passwordEncoder;
     SystemAuditService systemAuditService;
     AuditRequestHelper auditRequestHelper;
     HttpServletRequest httpServletRequest;
+
+    static final List<TaskStatus> TERMINAL_TASK_STATUSES =
+            List.of(TaskStatus.DONE, TaskStatus.CANCELLED);
 
     @Override
     public AuthResponse login(LoginRequest request) {
@@ -170,9 +183,13 @@ public class AuthServiceImpl implements AuthService {
                 )
         );
 
+        LoginTaskReminderResponse taskReminder =
+                buildAndRecordLoginTaskReminder(user);
+
         return new AuthResponse(
                 accessToken,
-                refreshToken
+                refreshToken,
+                taskReminder
         );
     }
 
@@ -601,6 +618,67 @@ public class AuthServiceImpl implements AuthService {
         );
     }
     //=======================HELPER=======================
+    private LoginTaskReminderResponse buildAndRecordLoginTaskReminder(
+            User user
+    ) {
+        long totalAssignedTasks =
+                taskRepository.countByAssigneeUserId(user.getId());
+
+        if (user.getRole() == UserRole.ADMIN
+                && totalAssignedTasks == 0) {
+            return null;
+        }
+
+        long pendingTaskCount =
+                taskRepository.countByAssigneeUserIdAndStatusNotIn(
+                        user.getId(),
+                        TERMINAL_TASK_STATUSES
+                );
+
+        String displayName = user.getUsername();
+        String title;
+        String message;
+
+        if (pendingTaskCount > 0) {
+            title = "Nhắc nhở công việc chưa hoàn thành";
+            message = displayName
+                    + ", bạn còn "
+                    + pendingTaskCount
+                    + " task công việc chưa hoàn thành.";
+        } else if (totalAssignedTasks == 0) {
+            title = "Thông báo công việc khi đăng nhập";
+            message = displayName
+                    + ", hiện tại bạn chưa có task công việc nào được giao.";
+        } else {
+            title = "Thông báo công việc khi đăng nhập";
+            message = displayName
+                    + ", hiện tại bạn không có task công việc nào chưa hoàn thành.";
+        }
+
+        notificationService.create(
+                new NotificationCommand(
+                        NotificationType.LOGIN_TASK_SUMMARY,
+                        title,
+                        message,
+                        null,
+                        null,
+                        null,
+                        null,
+                        List.of(user.getId()),
+                        null,
+                        "/dashboard/me"
+                )
+        );
+
+        return new LoginTaskReminderResponse(
+                displayName,
+                pendingTaskCount,
+                totalAssignedTasks,
+                title,
+                message
+        );
+    }
+
     private void logAuthFailure(
             String email,
             String errorMessage

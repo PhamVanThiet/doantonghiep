@@ -2,6 +2,7 @@ package com.project.taskmanagement.enums;
 
 public enum NotificationType {
     DAILY_DIGEST,
+    LOGIN_TASK_SUMMARY,
 
     PROJECT_MEMBER_ADDED,
     PROJECT_MEMBER_REMOVED,
